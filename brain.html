@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Brain Is the Biggest Liar You Know</title>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from "three";
+import { ExplainerStage } from "/runtime/stage.js";
+import { TAU, clamp, lerp, smoothstep, spring } from "/runtime/motion.js";
+
+const ink = "#0D0A12", red = "#FA202C", wine = "#741526", cream = "#FFF0CB";
+const gold = "#FFC34D", teal = "#599F95", coral = "#FF7762", blue = "#4A90D9";
+
+const chapters = [
+  "THE LIAR", "PERCEPTION", "THE BLIND SPOT", "ILLUSIONS", "MEMORY",
+  "RECALL", "BIASES", "CONFIRMATION", "ANCHORING", "AVAILABILITY",
+  "DUNNING-KRUGER", "PREDICTION", "ENERGY", "PATTERN", "TRUST",
+  "SLOW THINKING", "SCIENCE", "AWARENESS", "LESSON", "OUTRO"
+];
+
+const script = [
+  [0, "Your brain is the biggest liar you know."],
+  [6, "Right now, it is lying to you. About everything."],
+  [12, "You do not see reality. You see a story your brain wrote."],
+  [20, "Let us find out how."],
+  [28, "First: perception."],
+  [34, "Your eyes are not cameras. They are two small windows."],
+  [42, "Your brain fills in the rest. Guessing. Always guessing."],
+  [52, "You have a blind spot in each eye. You never notice it."],
+  [60, "Your brain paints over it. Seamlessly. Silently."],
+  [70, "Optical illusions are not tricks of the eye."],
+  [78, "They are your brain doing exactly what it always does."],
+  [86, "Guessing. Filling gaps. Being wrong. With confidence."],
+  [96, "Memory is next. And memory is worse."],
+  [104, "You think memory is a recording. It is not."],
+  [112, "Memory is a story you rebuild every time you recall it."],
+  [122, "Each recall changes it. A little. Then a lot."],
+  [132, "That is why eyewitnesses are often wrong."],
+  [140, "They are not lying. Their brain rewrote the scene."],
+  [150, "Now: cognitive biases."],
+  [158, "Your brain takes shortcuts. Fast ones. Wrong ones."],
+  [166, "Confirmation bias: you see what you already believe."],
+  [176, "Anchoring: the first number sticks. Forever."],
+  [186, "Availability: if it is easy to recall, it feels true."],
+  [196, "Dunning-Kruger: the less you know, the more sure you are."],
+  [208, "Why does the brain do this?"],
+  [216, "Because it is a prediction machine. Not a truth machine."],
+  [226, "It saves energy. It guesses. It moves on."],
+  [236, "Truth is expensive. Guessing is cheap."],
+  [246, "Pattern matching is its favorite trick."],
+  [256, "See a face in clouds? That is pattern matching."],
+  [266, "See meaning in noise? That is pattern matching."],
+  [276, "Can you trust anything at all?"],
+  [284, "Yes. But slowly."],
+  [292, "Slow thinking beats fast guessing."],
+  [302, "Ask: what evidence would change my mind?"],
+  [312, "Science is slow thinking, written down."],
+  [322, "Awareness is the first defense."],
+  [332, "You cannot stop the lie. But you can catch it."],
+  [342, "Notice when you are too sure."],
+  [352, "That is the lie talking."],
+  [362, "The lesson: be humble. Check. Re-check."],
+  [372, "Your brain is a tool. Not a truth teller."],
+  [382, "Use it. Do not trust it blindly."],
+  [392, "Thanks for watching. Subscribe for more."],
+  [400, "Your brain is the biggest liar you know."]
+];
+const captions = script.map(([start, text], i) => ({ start, text, end: script[i+1]?.[0] ?? 720 }));
+
+const events = script.map(([t]) => [t, "pop", 0.5]).map(([t,sfx,gain]) => ({t,sfx,gain}));
+
+const DURATION = 720;
+const st = new ExplainerStage({
+  id: "brain-liar", title: document.title, duration: DURATION, fps: 30, bg: ink,
+  chapters: chapters.map((title, i) => ({ title, start: i*36, end: i*36+36 })),
+  captions, events
+});
+st.meta.narration = captions.map(c => c.text).join(" ");
+st.meta.bgm = "cyber_grid";
+const ctx = st.ctx;
+
+// Simple deterministic pseudo-random
+function rng(seed) { let s = seed; return () => { s = (s*9301+49297)%233280; return s/233280; }; }
+
+const r = rng(7);
+const stars = Array.from({length: 80}, () => ({
+  x: r()*st.W, y: r()*st.H, z: r(), s: 0.5 + r()*1.5
+}));
+
+function chapterIndex(t) { return Math.min(chapters.length-1, Math.floor(t / 36)); }
+
+st.start((t, stage) => {
+  const W = stage.W, H = stage.H;
+  const ci = chapterIndex(t);
+  const accent = [red, gold, teal, coral, blue][ci % 5];
+
+  // Background
+  ctx.fillStyle = ink;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle grid
+  ctx.strokeStyle = "rgba(255,240,203,0.04)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 80) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 80) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+
+  // Stars
+  for (const s of stars) {
+    const tw = 0.5 + 0.5*Math.sin(t*1.3 + s.x);
+    ctx.fillStyle = `rgba(255,240,203,${0.15*tw})`;
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.s, 0, TAU); ctx.fill();
+  }
+
+  // Central brain cluster
+  const cx = W/2, cy = H/2;
+  const rot = t*0.4;
+  const lobes = 6;
+  for (let i = 0; i < lobes; i++) {
+    const a = rot + i*TAU/lobes;
+    const rr = 120 + 30*Math.sin(t*0.7 + i);
+    const x = cx + Math.cos(a)*rr*0.6;
+    const y = cy + Math.sin(a)*rr*0.4;
+    const rad = 70 + 15*Math.sin(t*1.1 + i*0.9);
+    // shadow
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath(); ctx.arc(x+6, y+8, rad, 0, TAU); ctx.fill();
+    // lobe
+    const g = ctx.createRadialGradient(x-rad*0.3, y-rad*0.3, rad*0.1, x, y, rad);
+    g.addColorStop(0, cream);
+    g.addColorStop(0.6, accent);
+    g.addColorStop(1, wine);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, rad, 0, TAU); ctx.fill();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  // Chapter title (top)
+  ctx.fillStyle = cream;
+  ctx.font = "bold 48px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  const titleAlpha = smoothstep(0,0.6, (t % 36));
+  ctx.globalAlpha = 0.9;
+  ctx.fillText(chapters[ci], W/2, 90);
+  ctx.globalAlpha = 1;
+
+  // Accent bar under title
+  ctx.fillStyle = accent;
+  ctx.fillRect(W/2 - 120, 150, 240, 4);
+
+  // Bottom hint: chapter counter
+  ctx.fillStyle = "rgba(255,240,203,0.5)";
+  ctx.font = "20px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(`Chapter ${ci+1} / ${chapters.length}`, W/2, H - 120);
+});
+</script>
+</body>
+</html>
+EOF
+echo "written"; wc -l /tmp/newchan/brain.html
