@@ -1,0 +1,54 @@
+name: Render explainer video
+
+on:
+  workflow_dispatch:
+    inputs:
+      scene:
+        description: "HTML scene file to render"
+        required: true
+        default: "brain.html"
+      duration:
+        description: "Duration in seconds (empty = full)"
+        required: false
+        default: ""
+      aspect:
+        description: "Aspect ratio"
+        required: false
+        default: "16:9"
+      out:
+        description: "Output mp4 filename"
+        required: false
+        default: "brain.mp4"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install deps
+        run: bun install
+      - name: Install Playwright Chromium
+        run: bun x playwright@1.65.2 install --with-deps chromium
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg python3 python3-pip && pip3 install numpy pillow
+      - name: Render
+        env:
+          EXPLAINER_PYTHON: python3
+        run: |
+          mkdir -p out
+          DUR_ARG=""
+          if [ -n "${{ github.event.inputs.duration }}" ]; then
+            DUR_ARG="--duration ${{ github.event.inputs.duration }}"
+          fi
+          bun core/render/render-video.mjs "${{ github.event.inputs.scene }}" \
+            --aspect "${{ github.event.inputs.aspect }}" \
+            $DUR_ARG \
+            --out "out/${{ github.event.inputs.out }}"
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-video
+          path: out/*.mp4
