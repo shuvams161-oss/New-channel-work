@@ -2,6 +2,11 @@ name: Render brain video
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - brain.html
+      - core/render/**
 
 jobs:
   render:
