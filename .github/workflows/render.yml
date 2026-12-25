@@ -20,7 +20,7 @@ jobs:
         run: bun install
       - name: Install Playwright Chromium
         run: |
-          bun node_modules/playwright-core/cli.js install chromium
+          bun node_modules/playwright-core/cli.js install --with-deps chromium
           sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Render segment
         run: |
